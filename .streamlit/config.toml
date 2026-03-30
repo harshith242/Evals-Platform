@@ -1,0 +1,9 @@
+[theme]
+# Force the base theme to dark so the canvas dataframes draw in dark mode
+base = "dark"
+
+# Match these to your CSS --bg and --bg2 variables
+backgroundColor = "#060a12"
+secondaryBackgroundColor = "#0b1020"
+textColor = "#e2e8f0"
+primaryColor = "#22d3ee"
