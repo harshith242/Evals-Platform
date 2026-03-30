@@ -1,70 +1,116 @@
 # Evals Platform (Temporal PoC)
 
+**An orchestration layer for running resilient evaluations across datasets, models, and tools.**
 
-## Description
-The Evals Platform is an orchestration layer for running evaluations across datasets, models and tools using Temporal. It coordinates prompts, model calls, and results to help developers quickly build, run, and audit evaluation workflows.
+The Evals Platform coordinates prompts, model calls, and results to help developers quickly build, run, and audit LLM evaluation workflows. By leveraging Temporal under the hood, it ensures that long-running evaluations are resilient, resumable, and easily observable.
 
-## Getting Started
-- Prerequisites: Python 3.9+, SQLite (or your preferred DB).
-- Install dependencies: see Getting Started section below.
-- Environment: prepare a local DB and Temporal service if you want a full local run.
+> **Note:** This project is currently a Proof of Concept (PoC) and is configured to run **entirely locally**. It relies on local instances of Temporal, SQLite, and Ollama.
 
-## Installation / Getting Started
+---
 
-- Virtualenv setup (local dev):
-  ```bash
-  python3 -m venv .venv
-  source .venv/bin/activate
-  pip install -r requirements.txt
-  ```
-- Run locally (docs below for API/UI):
-  - API: `uvicorn api.main:app --reload --port 8000`
-  - UI: `streamlit run ui/app.py --server.port 8501`
+## Core Functionality
 
-## Run Locally
-1. Start Temporal dev server:
-   - `temporal server start-dev`
-2. Start Ollama (optional):
-   - `ollama serve`
-   - `ollama pull ministral-3:14b`
-3. Start API:
-   - `uvicorn api.main:app --reload --port 8000`
-4. Start worker:
-   - `python -m workers.worker_main`
-5. Start UI:
-   - `streamlit run ui/app.py --server.port 8501`
+* **Dataset Management:** Upload and manage evaluation datasets via JSONL.
+* **Workflow Orchestration:** Powered by Temporal, ensuring resilient execution of model calls, automatic retries, and graceful cancellations.
+* **Tool Registry:** Register custom Python scripts or Webhooks that the LLM can use during evaluation loops.
+* **Multiple Evaluation Types:** Supports `exact_match`, `semantic_match`, and `llm_judge` (using a secondary model to grade outputs).
+* **Prompt Optimization:** Built-in workflows to analyze failed runs and generate improved prompt templates.
+* **Rich Analytics Dashboard:** A Streamlit UI to track active runs, compare metrics between prompt iterations, and inspect trace logs.
 
-## Key Endpoints
-- `POST /datasets/upload` JSONL upload
-- `POST /runs` create eval run
-- `GET /runs/{run_id}/progress` Temporal query-backed progress
-- `DELETE /runs/{run_id}` graceful cancellation signal
-- `GET /results?run_id=...` run outputs
-- `GET /metrics/{run_id}` run aggregates
-- `POST /tools` tool registry
-- `POST /runs/{run_id}/optimize` prompt optimization workflow
-- `POST /schedules` recurring run schedule. No UI implementation for this yet.
+---
 
-## Run Config Examples
-Pass optional controls under `config` in `POST /runs`:
+## Getting Started (Local Development)
+
+Follow these steps to spin up the entire stack on your local machine.
+
+### 1. Prerequisites
+* **Python 3.9+**
+* **[Temporal CLI](https://learn.temporal.io/getting_started/python/dev_environment/)** (for the local Temporal dev server)
+* **[Ollama](https://ollama.com/)** (for local model inference)
+
+### 2. Installation
+Clone the repository and set up your virtual environment:
+```bash
+git clone [https://github.com/YOUR_USERNAME/evals-platform.git](https://github.com/YOUR_USERNAME/evals-platform.git)
+cd evals-platform
+
+python3 -m venv .venv
+source .venv/bin/activate  # On Windows use: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### 3. Run the Stack
+You will need multiple terminal windows (or a multiplexer like tmux) to run the various services.
+
+**Terminal 1: Temporal Dev Server**
+```bash
+temporal server start-dev
+```
+
+**Terminal 2: Ollama (Model Server)**
+```bash
+ollama serve
+# Open another tab and pull a model if you haven't yet:
+# ollama pull ministral-3:14b
+```
+
+**Terminal 3: FastAPI Backend**
+```bash
+source .venv/bin/activate
+uvicorn api.main:app --reload --port 8000
+```
+
+**Terminal 4: Temporal Worker**
+```bash
+source .venv/bin/activate
+python -m workers.worker_main
+```
+
+**Terminal 5: Streamlit UI**
+```bash
+source .venv/bin/activate
+streamlit run ui/app.py --server.port 8501
+```
+
+Once everything is running, open your browser to `http://localhost:8501` to access the Evals Platform UI.
+
+---
+
+## API Overview
+
+If you prefer to interact with the platform programmatically, the FastAPI backend provides several key endpoints:
+
+* `POST /datasets/upload`: Upload JSONL datasets.
+* `POST /runs`: Create and queue a new evaluation run.
+* `GET /runs/{run_id}/progress`: Get live progress (backed by Temporal queries).
+* `DELETE /runs/{run_id}`: Send a graceful cancellation signal to a running workflow.
+* `GET /results?run_id=...`: Retrieve itemized outputs for a specific run.
+* `GET /metrics/{run_id}`: Retrieve aggregate metrics (Accuracy, Pass Rate, Avg Score).
+* `POST /tools`: Register a new tool (Python or Webhook).
+* `POST /runs/{run_id}/optimize`: Trigger a prompt optimization workflow based on a previous run.
+* `POST /schedules`: Create a recurring run schedule *(API only, no UI implementation yet)*.
+
+### Run Config Example
+When creating a run via `POST /runs`, you can pass optional controls under the `config` object:
+
 ```json
 {
   "dataset_id": "dataset-uuid",
   "model_name": "ministral-3:14b",
   "eval_type": "exact_match",
-  "prompt_template": "",
+  "prompt_template": "Answer the question: {{input}}",
   "config": {
     "tool_ids": ["tool-uuid-1", "tool-uuid-2"],
     "max_iterations": 5
   }
 }
 ```
-- `config.tool_ids`: list of tool IDs made available to the model
-- `config.max_iterations`: max assistant/tool loop iterations per dataset item
+* `config.tool_ids`: A list of registered tool IDs to make available to the model.
+* `config.max_iterations`: The maximum number of assistant/tool ping-pong iterations allowed per dataset item.
 
+---
 
 ## Screenshots
-![Demo Screenshot 1](./demo_files/1.png)
-![Demo Screenshot 2](./demo_files/2.png)
-![Demo Screenshot 3](./demo_files/3.png)
-
+![Dashboard Overview](./demo_files/1.png)
+![Evaluation Results](./demo_files/2.png)
+![Prompt Optimization](./demo_files/3.png)
